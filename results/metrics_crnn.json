@@ -1,0 +1,24 @@
+{
+  "arch": "crnn",
+  "test_accuracy": 0.8983,
+  "n_test": 4987,
+  "per_class_accuracy": {
+    "yes": 0.9356,
+    "no": 0.9037,
+    "up": 0.9012,
+    "down": 0.8153,
+    "left": 0.9029,
+    "right": 0.9091,
+    "stop": 0.9781,
+    "go": 0.7786,
+    "nihao": 1.0,
+    "zaijian": 1.0,
+    "zero": 0.9593,
+    "one": 0.9123,
+    "two": 0.9057,
+    "cat": 0.8814,
+    "dog": 0.8409
+  },
+  "n_params": 225967,
+  "batch_latency_ms_per_clip": 0.119
+}

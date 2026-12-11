@@ -1,0 +1,386 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>语音关键词识别 · 全流程可视化平台</title>
+  <link rel="stylesheet" href="/static/style.css?v=20261207f">
+</head>
+<body>
+  <div class="bg-glow"></div>
+
+  <header class="hero">
+    <div class="badge">机器学习 · 结课作业 TS-3 · 语音关键词识别</div>
+    <h1>语音关键词识别 · 全流程可视化平台</h1>
+    <p class="subtitle">
+      从数据集、特征提取、数据增强、模型训练到结论分析与实时推理，完整呈现一条端到端的语音识别流水线。
+      上传语音文件或用麦克风录音，模型将音频转为对数梅尔频谱，由 CNN / CRNN 判断 15 个关键词。
+    </p>
+    <div class="stats">
+      <div class="stat"><span class="stat-value" id="statKeywords">15</span><span class="stat-label">关键词</span></div>
+      <div class="stat"><span class="stat-value">16 kHz</span><span class="stat-label">采样率</span></div>
+      <div class="stat"><span class="stat-value" id="statArch">CNN</span><span class="stat-label">模型结构</span></div>
+      <div class="stat"><span class="stat-value" id="statAcc">--</span><span class="stat-label">测试准确率</span></div>
+      <div class="stat"><span class="stat-value" id="statParams">--</span><span class="stat-label">参数量</span></div>
+      <div class="stat"><span class="stat-value" id="statLatency">--</span><span class="stat-label">单条推理</span></div>
+    </div>
+  </header>
+
+  <nav class="tabs" id="tabBar">
+    <button class="tab active" data-tab="overview">流程总览</button>
+    <button class="tab" data-tab="dataset">数据集</button>
+    <button class="tab" data-tab="feature">特征提取</button>
+    <button class="tab" data-tab="augment">数据增强</button>
+    <button class="tab" data-tab="train">训练过程</button>
+    <button class="tab" data-tab="result">结论分析</button>
+    <button class="tab" data-tab="infer">实时识别</button>
+  </nav>
+
+  <main class="platform">
+
+    <!-- ===================== 流程总览 ===================== -->
+    <section class="tab-panel active" id="tab-overview">
+      <div class="card">
+        <div class="card-head"><h2>完整处理流程</h2><span class="hint">端到端 Pipeline</span></div>
+        <p class="lead">
+          语音关键词识别（Keyword Spotting）的目标是在一段 1 秒左右的语音中判断是否出现预设命令词。
+          本平台将整条流水线拆成 6 个阶段，每个阶段都可在上方对应标签页中可视化查看。
+        </p>
+        <div class="flow">
+          <div class="flow-step">
+            <div class="flow-ico">🎙️</div>
+            <div class="flow-title">1. 音频采集</div>
+            <div class="flow-desc">麦克风实时录音，或上传 wav / mp3 / m4a。浏览器统一重采样为 16 kHz 单声道 WAV，服务端无需 ffmpeg。</div>
+          </div>
+          <div class="flow-arrow">→</div>
+          <div class="flow-step">
+            <div class="flow-ico">🧹</div>
+            <div class="flow-title">2. 信号预处理</div>
+            <div class="flow-desc">重采样到 16 kHz，按帧能量裁掉首尾静音，以能量最大处为中心裁剪 / 补零到固定 1 秒（16000 采样点）。</div>
+          </div>
+          <div class="flow-arrow">→</div>
+          <div class="flow-step">
+            <div class="flow-ico">📊</div>
+            <div class="flow-title">3. 特征提取</div>
+            <div class="flow-desc">STFT（n_fft=400, hop=160）→ 64 维梅尔滤波器组 → 转 dB → 逐样本 z-score 归一化，得到 (1, 64, 101) 张量。</div>
+          </div>
+          <div class="flow-arrow">→</div>
+          <div class="flow-step">
+            <div class="flow-ico">🎚️</div>
+            <div class="flow-title">4. 数据增强</div>
+            <div class="flow-desc">训练阶段：随机增益、加性高斯噪声、随机裁剪，以及 SpecAugment 频带/时间遮挡，提升对噪声与口音的鲁棒性。</div>
+          </div>
+          <div class="flow-arrow">→</div>
+          <div class="flow-step">
+            <div class="flow-ico">🧠</div>
+            <div class="flow-title">5. 模型分类</div>
+            <div class="flow-desc">CNN（4 层卷积 + 全局平均池化，0.24M 参数）或 CRNN（CNN + 双向 GRU）。softmax 输出 15 类概率。</div>
+          </div>
+          <div class="flow-arrow">→</div>
+          <div class="flow-step">
+            <div class="flow-ico">🏷️</div>
+            <div class="flow-title">6. 结果输出</div>
+            <div class="flow-desc">取 Top-1 作为识别关键词，低于置信度阈值 0.30 判为“未识别”。展示 Top-3 概率、梅尔频谱与推理耗时。</div>
+          </div>
+        </div>
+        <div class="note-grid">
+          <div class="note-card"><strong>数据集</strong>13 个英文真实录音关键词 + 2 个中文合成关键词，1 秒 16 kHz 单声道。</div>
+          <div class="note-card"><strong>训练</strong>英文使用官方划分，中文按哈希 8:1:1；AdamW + 余弦退火。</div>
+          <div class="note-card"><strong>推理</strong>纯本地 CPU 推理，批量评估折算单条约 1.6 ms；音频不上传任何第三方。</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== 数据集可视化 ===================== -->
+    <section class="tab-panel" id="tab-dataset">
+      <div class="card">
+        <div class="card-head"><h2>数据集可视化</h2><span class="hint">Speech Commands + 中文 TTS · 15 类</span></div>
+        <p class="lead">
+          实验使用 15 个关键词（13 个英文真实录音 + 2 个中文合成词），当前加载数据共 <strong id="dsTotal">--</strong> 条 1 秒语音。
+          英文采用官方训练 / 验证 / 测试列表，中文按说话人哈希 8:1:1 回退：训练 <strong id="dsTrain">--</strong> / 验证 <strong id="dsVal">--</strong> / 测试 <strong id="dsTest">--</strong>。
+          准备完整数据后可浏览样本并核对划分。
+        </p>
+
+        <h3 class="subhead">类别分布</h3>
+        <div class="dist" id="datasetDist"></div>
+
+        <h3 class="subhead">样本浏览器</h3>
+        <p class="hint">选择一个关键词，再点击具体样本，即可查看其波形与梅尔频谱，并可试听或跳转特征/增强视图。</p>
+        <div class="browser">
+          <div class="browser-col">
+            <div class="col-title">关键词</div>
+            <div class="class-list" id="classList"></div>
+            <div class="col-title" style="margin-top:14px">样本文件</div>
+            <div class="sample-grid" id="sampleGrid"></div>
+          </div>
+          <div class="browser-col preview-col">
+            <div class="col-title">预览 · <span id="previewLabel">--</span></div>
+            <div class="preview-box">
+              <img id="previewImg" alt="波形与频谱" class="viz-img">
+              <audio id="previewAudio" controls></audio>
+              <div class="preview-actions">
+                <button class="mini-btn" data-jump="feature">查看特征提取 →</button>
+                <button class="mini-btn" data-jump="augment">查看数据增强 →</button>
+                <button class="mini-btn" data-jump="infer">拿去识别 →</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== 特征提取可视化 ===================== -->
+    <section class="tab-panel" id="tab-feature">
+      <div class="card">
+        <div class="card-head"><h2>特征提取可视化</h2><span class="hint">音频信号处理 → 对数梅尔频谱</span></div>
+        <p class="lead">
+          原始语音是一维时域波形，直接喂给网络难以捕捉频域模式。特征提取将其转换为二维“声纹图”——对数梅尔频谱，
+          既贴合人耳对频率的非线性感知，又让 CNN 能像识别图像一样识别语音。下图展示单条样本的完整特征变换链路。
+        </p>
+        <div class="viz-toolbar">
+          <span class="hint">当前样本：</span>
+          <select id="featClass"></select>
+          <select id="featFile"></select>
+          <button class="mini-btn" id="featRefresh">生成特征图</button>
+        </div>
+        <img id="featImg" alt="特征提取管线" class="viz-img wide">
+        <div class="note-grid">
+          <div class="note-card"><strong>采样与量化</strong>模拟信号以 16 kHz 采样、16 bit 量化，覆盖语音主要能量 0–8 kHz。</div>
+          <div class="note-card"><strong>分帧 STFT</strong>每帧 25 ms（n_fft=400）、帧移 10 ms（hop=160），对相邻帧做加窗傅里叶变换。</div>
+          <div class="note-card"><strong>梅尔滤波器组</strong>64 个三角滤波器按梅尔刻度分布，低频高分辨率，压缩高频冗余。</div>
+          <div class="note-card"><strong>对数压缩</strong>功率谱取 dB（top_db=80），符合人耳响度感知，拉大动态范围。</div>
+          <div class="note-card"><strong>归一化</strong>每条样本独立 z-score（减均值除标准差），消除录音音量差异。</div>
+          <div class="note-card"><strong>最终输入</strong>张量形状 (1, 64, 101)：1 通道、64 个梅尔频带、101 个时间帧。</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== 数据增强可视化 ===================== -->
+    <section class="tab-panel" id="tab-augment">
+      <div class="card">
+        <div class="card-head"><h2>数据增强可视化</h2><span class="hint">训练集扩充 · 提升泛化能力</span></div>
+        <p class="lead">
+          有限短语音样本的录音环境相对单一。训练阶段对每条样本随机施加波形域与频谱域增强，
+          等效于把数据集扩大数倍，迫使模型学习更稳健的特征，而非记忆特定说话人或录音条件。下图为同一样本增强前后对比。
+        </p>
+        <div class="viz-toolbar">
+          <span class="hint">当前样本：</span>
+          <select id="augClass"></select>
+          <select id="augFile"></select>
+          <button class="mini-btn" id="augRefresh">生成增强对比图</button>
+        </div>
+        <img id="augImg" alt="数据增强对比" class="viz-img wide">
+        <div class="note-grid">
+          <div class="note-card"><strong>随机增益</strong>波形整体乘以 0.8~1.2，模拟不同录音距离与音量。</div>
+          <div class="note-card"><strong>加性噪声</strong>50% 概率叠加 σ=0.01 的高斯白噪声，模拟环境底噪。</div>
+          <div class="note-card"><strong>随机裁剪</strong>训练时从长音频中随机选取 1 秒窗口，增加时间位置抖动。</div>
+          <div class="note-card"><strong>SpecAugment</strong>随机遮挡 2 条频带（宽≤8）与 2 个时间片（宽≤12），置零。</div>
+          <div class="note-card"><strong>为什么有效</strong>让模型不过度依赖局部时频纹理与绝对能量，对噪声、口音、语速更鲁棒。</div>
+          <div class="note-card"><strong>验证/测试</strong>增强仅作用于训练集；验证与测试集保持原始分布，评估真实泛化性能。</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== 训练过程可视化 ===================== -->
+    <section class="tab-panel" id="tab-train">
+      <div class="card">
+        <div class="card-head"><h2>训练过程可视化</h2><span class="hint" id="trainHint">CNN · 15 epochs</span></div>
+        <p class="lead">
+          在训练集上反向传播优化交叉熵损失（带 0.05 标签平滑），每个 epoch 在验证集上评估，保存验证准确率最高的权重。
+          下方依次展示训练超参数、逐轮 Loss / Accuracy 曲线、逐 epoch 明细与模型结构。
+        </p>
+        <div class="viz-toolbar">
+          <span class="hint">查看架构：</span>
+          <select id="trainArch"></select>
+          <button class="mini-btn" id="playAnim" style="margin-left:12px">▶ 回放训练动画（GPU 真实数据）</button>
+        </div>
+        <div class="train-summary" id="trainSummary"></div>
+
+        <h3 class="subhead">真实训练（本机 GPU / CPU）</h3>
+        <div class="live-train">
+          <div class="live-controls">
+            <span class="live-device">设备：<strong id="liveDevice">检测中…</strong></span>
+            <label>轮数 <input id="liveEpochs" type="number" value="5" min="1" max="30"></label>
+            <label>每类样本 <input id="liveMaxPerClass" type="number" value="400" min="50" max="2000" step="50"></label>
+            <label>批大小 <input id="liveBatch" type="number" value="96" min="8" max="512" step="8"></label>
+            <button class="mini-btn" id="startTrain">▶ 开始真实训练</button>
+            <button class="mini-btn danger" id="stopTrain" hidden>■ 停止</button>
+          </div>
+          <div class="live-status">
+            <span id="liveState">尚未开始</span>
+            <span id="liveEpochInfo"></span>
+          </div>
+          <div class="live-progress"><div id="liveBar"></div></div>
+          <div class="two-col" id="liveCharts" hidden>
+            <figure class="result-fig">
+              <svg id="liveChartLoss" class="line-chart" viewBox="0 0 560 240" preserveAspectRatio="xMidYMid meet"></svg>
+              <figcaption>实时 Loss：随训练进程逐轮生长（真实数据）</figcaption>
+            </figure>
+            <figure class="result-fig">
+              <svg id="liveChartAcc" class="line-chart" viewBox="0 0 560 240" preserveAspectRatio="xMidYMid meet"></svg>
+              <figcaption>实时 Accuracy：逐 epoch 绘制（非回放动画）</figcaption>
+            </figure>
+          </div>
+          <pre class="train-log" id="liveLog">点击“开始真实训练”，会启动 src.train 在本机（GPU/CPU）真实训练；下方 Loss / Accuracy 曲线会随每个 epoch 完成实时生长，日志和指标直接来自训练进程，不是回放。</pre>
+        </div>
+
+        <h3 class="subhead">训练超参数</h3>
+        <div class="train-summary" id="hpGrid"></div>
+
+        <h3 class="subhead">逐轮训练曲线</h3>
+        <div class="two-col">
+          <figure class="result-fig">
+            <svg id="chartLoss" class="line-chart" viewBox="0 0 560 240" preserveAspectRatio="xMidYMid meet"></svg>
+            <figcaption>Loss：训练 vs 验证（逐 epoch）</figcaption>
+          </figure>
+          <figure class="result-fig">
+            <svg id="chartAcc" class="line-chart" viewBox="0 0 560 240" preserveAspectRatio="xMidYMid meet"></svg>
+            <figcaption>Accuracy：训练 vs 验证（逐 epoch）</figcaption>
+          </figure>
+        </div>
+
+        <h3 class="subhead">逐 Epoch 明细</h3>
+        <div class="table-wrap">
+          <table class="data-table" id="trainTable">
+            <thead><tr><th>Epoch</th><th>Train Loss</th><th>Train Acc</th><th>Val Loss</th><th>Val Acc</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+
+        <h3 class="subhead">训练参数演化</h3>
+        <div class="two-col">
+          <figure class="result-fig">
+            <svg id="chartLr" class="line-chart" viewBox="0 0 560 240" preserveAspectRatio="xMidYMid meet"></svg>
+            <figcaption>学习率：CosineAnnealing 逐轮衰减</figcaption>
+          </figure>
+          <figure class="result-fig">
+            <svg id="chartGrad" class="line-chart" viewBox="0 0 560 240" preserveAspectRatio="xMidYMid meet"></svg>
+            <figcaption>梯度范数：全模型 L2 范数（裁剪阈值 5.0）</figcaption>
+          </figure>
+        </div>
+        <h3 class="subhead">各层权重标准差演化</h3>
+        <div class="heatmap-wrap" id="layerHeatmap"></div>
+        <p class="hint" id="paramVizHint" hidden></p>
+
+        <h3 class="subhead">模型结构</h3>
+        <div class="train-summary" id="archMeta"></div>
+        <div class="arch-flow" id="archFlow"></div>
+        <p class="hint" style="margin-top:10px">
+          形状按 (通道/特征, 时间帧) 标注；参数量为该层可训练参数，右侧条形表示各层参数占比。
+        </p>
+      </div>
+    </section>
+
+    <!-- ===================== 结论可视化 ===================== -->
+    <section class="tab-panel" id="tab-result">
+      <div class="card">
+        <div class="card-head"><h2>结论可视化</h2><span class="hint">测试集评估结果</span></div>
+        <p class="lead">
+          在完全不参与训练的测试集（<strong id="resNtest">--</strong> 条）上评估模型泛化能力，
+          并通过混淆矩阵分析哪些词容易被混淆，定位模型的薄弱环节。
+        </p>
+        <div class="metric-cards" id="metricCards"></div>
+
+        <h3 class="subhead">CNN vs CRNN 架构对比</h3>
+        <p class="hint">同一数据集、同一数据划分、同一特征管线，仅模型结构不同：CNN 为 4 层卷积 + 全局平均池化；CRNN 在卷积特征后接入双向 GRU 建模时间上下文。</p>
+        <div class="table-wrap">
+          <table class="data-table" id="cmpTable">
+            <thead><tr><th>指标</th><th>CNN</th><th>CRNN</th><th>说明</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <div class="two-col" style="margin-top:14px">
+          <figure class="result-fig">
+            <img src="/results/confusion_matrix_cnn.png" alt="CNN 混淆矩阵" class="viz-img wide">
+            <figcaption>CNN 混淆矩阵（行=真实，列=预测）</figcaption>
+          </figure>
+          <figure class="result-fig" id="cmCrnnFig" hidden>
+            <img id="cmCrnn" alt="CRNN 混淆矩阵" class="viz-img wide">
+            <figcaption>CRNN 混淆矩阵（行=真实，列=预测）</figcaption>
+          </figure>
+        </div>
+        <ul class="conclusions" id="cmpAnalysis" style="margin-top:10px"></ul>
+
+        <h3 class="subhead">各类别准确率（CNN）</h3>
+        <div class="table-wrap">
+          <table class="data-table" id="perClassTable">
+            <thead><tr><th>关键词</th><th>中文</th><th>准确率</th><th></th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+
+        <h3 class="subhead">分析与结论</h3>
+        <ul class="conclusions" id="conclusionList"></ul>
+      </div>
+    </section>
+
+    <!-- ===================== 实时识别 ===================== -->
+    <section class="tab-panel" id="tab-infer">
+      <div class="infer-layout">
+        <section class="card">
+          <div class="card-head">
+            <h2>输入音频</h2>
+            <span class="hint" id="micHint">麦克风需要 localhost 或 HTTPS</span>
+          </div>
+          <div class="recorder">
+            <button id="recordBtn" class="mic-btn" aria-label="开始录音">
+              <svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true">
+                <path fill="currentColor" d="M12 14a3 3 0 0 0 3-3V6a3 3 0 1 0-6 0v5a3 3 0 0 0 3 3Zm5-3a5 5 0 0 1-4 4.9V19h3v2H8v-2h3v-3.1A5 5 0 0 1 7 11h2a3 3 0 0 0 6 0h2Z"/>
+              </svg>
+            </button>
+            <div class="rec-info">
+              <div class="rec-status" id="recStatus">点击麦克风开始录音</div>
+              <div class="rec-timer" id="recTimer">00.0 s / 5.0 s</div>
+            </div>
+          </div>
+          <div class="divider"><span>或</span></div>
+          <div class="dropzone" id="dropzone" tabindex="0" role="button">
+            <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+              <path fill="currentColor" d="M12 3 6 9h4v6h4V9h4l-6-6ZM5 19h14v2H5v-2Z"/>
+            </svg>
+            <span>点击或拖拽上传音频（wav / mp3 / m4a）</span>
+          </div>
+          <input type="file" id="fileInput" accept="audio/*" hidden>
+          <div class="samples">
+            <div class="samples-title">没有麦克风？点击示例音频直接体验：</div>
+            <div class="sample-list" id="sampleList"></div>
+          </div>
+        </section>
+
+        <section class="card result-card" aria-live="polite">
+          <div class="card-head">
+            <h2>识别结果</h2>
+            <span class="status-dot" id="statusDot"></span>
+          </div>
+          <div class="placeholder" id="placeholder">
+            <div class="placeholder-icon">“ ”</div>
+            <p>录音或选择示例音频后，这里会显示<br>识别关键词、置信度和梅尔频谱图</p>
+          </div>
+          <div class="result-body" id="resultBody" hidden>
+            <div class="prediction">
+              <div class="pred-en" id="predEn">--</div>
+              <div class="pred-cn" id="predCn">--</div>
+              <div class="confidence">置信度 <strong id="confValue">--</strong></div>
+            </div>
+            <div class="bars" id="bars"></div>
+            <figure class="mel">
+              <img id="melImg" alt="对数梅尔频谱图">
+              <figcaption>模型输入：64 × 101 对数梅尔频谱</figcaption>
+            </figure>
+            <audio id="player" controls></audio>
+            <div class="meta" id="meta"></div>
+          </div>
+        </section>
+      </div>
+    </section>
+
+  </main>
+
+  <footer class="footer">
+    PyTorch · torchaudio · FastAPI &nbsp;|&nbsp; 数据集：Speech Commands v0.02 + 中文 TTS &nbsp;|&nbsp; 音频仅在本机推理
+  </footer>
+
+  <div class="toast" id="toast" hidden></div>
+  <script src="/static/app.js?v=20261207f"></script>
+</body>
+</html>
